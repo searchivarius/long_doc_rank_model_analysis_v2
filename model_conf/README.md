@@ -1,5 +1,7 @@
 # Model configurations
 
+The six published original and debiased ELECTRA rankers use the settings in `main/` and `superlong/`, respectively, and expose three seed revisions each. See the [released models](../README.md#data-and-models) and [FlexNeuART training recipes](../REPRODUCTION.md#flexneuart-training). The `ablations/` configurations support the historical sensitivity experiments.
+
 Below is the list of main model configuration files, whose evaluation results are present in the paper:
 
 | model name                     | model code                  | configuration file                                 |

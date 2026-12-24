@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "long-doc-rank-model-analysis"
+version = "0.1.0"
+description = "Long-document retrieval and reranking baselines"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "tqdm",
+    "pytrec-eval-terrier",
+    "datasets>=3",
+    "flexneucore>=0.1.1,<0.2",
+    "pandas",
+    "mtasklite",
+]
+
+[project.optional-dependencies]
+hf = ["ipykernel"]
+flexneuart = ["flexneuart>=1.3.0", "transformers"]
+cedr = ["flexneuart>=1.3.0"]
+api = ["openai", "anthropic", "umbrela==0.0.7", "python-dotenv", "spacy"]
+
+[project.scripts]
+longdoc-evaluate = "long_doc_rank_model_analysis.evaluate:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

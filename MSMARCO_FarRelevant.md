@@ -1,4 +1,8 @@
 # MS MARCO FarRelevant format description
+
+The [Hugging Face release](https://huggingface.co/datasets/searchivarius-tech/msmarco_farrelevant) provides the collection, native registry resources, synthetic CEDR export, and BM25 top-100 cached runs (`bm25_lucene_100`) for `dev_official` and `dev_official_sample1K`. See [REPRODUCTION.md](REPRODUCTION.md) for downloading data, live retrieval, run generation, and evaluation.
+
+The original [collection archive](https://pub-31b207e206fc448aa58401dc893868ae.r2.dev/msmarco_synthetic_longdoc_2024-01-23.tar.bz2) and [relevant passage position map](https://pub-31b207e206fc448aa58401dc893868ae.r2.dev/msmarco_synthetic_longdoc_2024-01-23_gold_pass_map.tar) are also available.
 Directory layout (explanation follows)
 ```
 ├── exper_desc
@@ -33,3 +37,5 @@ TREC relevance (qrel) files are in the TREC qrel format: qrels.txt
 
 
 
+
+The published Lucene index includes both `bitext` and `dev_official` document partitions. For HF-only evaluation, fetch passages from both splits and use the query IDs of the chosen evaluation split to filter judgments.
