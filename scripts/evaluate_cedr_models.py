@@ -131,25 +131,47 @@ def run_logged(command: list[str], log_path: Path) -> None:
                 raise subprocess.CalledProcessError(process.returncode, command)
 
 
+def cache_settings(job: dict) -> dict:
+    """Reuse completed scores when only batching or worker parallelism changes."""
+    settings = dict(job)
+    del settings["batch_size"]
+    del settings["workers"]
+    return settings
+
+
+def fingerprint(settings: dict) -> str:
+    return hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def run_job(raw_root: Path, job: dict, query_ids: list[str]) -> dict:
-    fingerprint = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()[:16]
+    settings = cache_settings(job)
     model_name = job["model_id"].split("/")[-1]
-    job_dir = raw_root / job["dataset"] / model_name / fingerprint
+    model_dir = raw_root / job["dataset"] / model_name
+    job_dir = model_dir / fingerprint(settings)
     marker = job_dir / "completed.json"
     label = f'{job["dataset"]} / {job["model_id"]}@{job["revision"]}'
-    if marker.is_file():
+    # Older sweeps hashed workers and sometimes batch size as well. Check
+    # existing markers before launching another evaluation.
+    legacy = model_dir / fingerprint(job) / "completed.json"
+    for candidate in dict.fromkeys([legacy, marker, *sorted(model_dir.glob("*/completed.json"))]):
+        if not candidate.is_file():
+            continue
         try:
-            saved = json.loads(marker.read_text(encoding="utf-8"))
-            metrics_path = job_dir / saved["metrics"]
-            if (saved["job"] != job or sha256_file(metrics_path) != saved["metrics_sha256"]
+            saved = json.loads(candidate.read_text(encoding="utf-8"))
+            saved_job = saved["job"]
+            if cache_settings(saved_job) != settings:
+                continue
+            metrics_path = candidate.parent / saved["metrics"]
+            if (sha256_file(metrics_path) != saved["metrics_sha256"]
                     or sha256_file(trec_path(metrics_path)) != saved["trec_sha256"]):
                 raise ValueError("Saved output differs from the completed job")
             result = read_metrics(metrics_path, job, query_ids)
         except (OSError, ValueError, KeyError, TypeError) as error:
-            print(f"Retrying {label}: {error}", flush=True)
+            print(f"Skipping invalid cache entry for {label}: {error}", flush=True)
         else:
-            print(f"Reusing {label}", flush=True)
-            return result
+            print(f'Reusing {label} (saved batch size {saved_job["batch_size"]}, '
+                  f'workers {saved_job["workers"]})', flush=True)
+            return summary_row(saved_job, result)
 
     job_dir.mkdir(parents=True, exist_ok=True)
     # Keep failed attempts and their logs separate from subsequent runs.
@@ -170,7 +192,7 @@ def run_job(raw_root: Path, job: dict, query_ids: list[str]) -> dict:
         "metrics_sha256": sha256_file(metrics_path),
         "trec_sha256": sha256_file(trec_path(metrics_path)),
     }, indent=2) + "\n")
-    return result
+    return summary_row(job, result)
 
 
 def summary_row(job: dict, metrics: dict) -> dict:
@@ -285,8 +307,7 @@ def main() -> None:
                     "devices": args.devices, "workers": args.workers, "batch_size": args.batch_size,
                     "amp": args.amp, "max_queries": args.max_queries,
                 }
-                metrics = run_job(output / "raw", job, query_ids)
-                rows.append(summary_row(job, metrics))
+                rows.append(run_job(output / "raw", job, query_ids))
 
     summary_path = output / "summary.tsv"
     write_summary(summary_path, rows)

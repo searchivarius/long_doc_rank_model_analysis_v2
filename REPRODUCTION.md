@@ -153,7 +153,14 @@ python scripts/evaluate_cedr_models.py --seed 0 --devices cuda:0 cuda:1 --amp
 
 Use `--devices mps` on Apple Silicon or `--devices cpu` for CPU inference (omit `--amp` for CPU). Set `--batch-size` or `--workers` as needed. The two CEDR exports are located under `COLLECT_ROOT`, which defaults to `~/data/flexneuart_collections`. The script uses each model's saved tokenizer limits and requests depths 50 and 100 respectively.
 
-Rerun the same command to resume completed jobs with matching inputs and settings. Each attempt displays its query progress bar and writes a log, TREC run and per-query metrics under `results/cedr/seed-<seed>/raw/`. After all twelve full evaluations succeed, `results/cedr/seed-<seed>/summary.tsv` contains the aggregate results and the script updates the marked README table. The raw directory is ignored by Git. Use `--max-queries 2` for a smoke test, which saves artifacts under `results/cedr/smoke/` without changing the full results table. Use `--output-root` to select a different output directory.
+Rerun the command to reuse completed jobs with matching inputs and settings.
+You can change `--batch-size` and `--workers` between runs. The script reuses
+completed results across both settings, including older cached runs. The summary
+records the batch size and worker count that produced each result. Unfinished
+jobs restart at the first query with the requested settings. To compare these
+settings in separate runs, use a fresh `--output-root`.
+
+Each attempt displays its query progress bar and writes a log, TREC run and per-query metrics under `results/cedr/seed-<seed>/raw/`. After all twelve full evaluations succeed, `results/cedr/seed-<seed>/summary.tsv` contains the aggregate results and the script updates the marked README table. The raw directory is ignored by Git. Use `--max-queries 2` for a smoke test, which saves artifacts under `results/cedr/smoke/` without changing the full results table. Use `--output-root` to select a different output directory.
 
 ## API rankers
 
