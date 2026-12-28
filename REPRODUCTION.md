@@ -1,9 +1,8 @@
 # Reproducing the positional bias experiments
 
 The evaluation entry points are `longdoc-evaluate`, `scripts/evaluate.py` and
-`long_doc_rank_model_analysis.evaluate.evaluate_split`. They follow the KazQAD
-IR baselines implementation. Three backends use the same candidate-score
-representation, neural and API rerankers, and TREC evaluation.
+`long_doc_rank_model_analysis.evaluate.evaluate_split`. All three backends share
+the same format for candidate scores, neural and API rerankers, and TREC evaluation.
 
 ## Setup
 
@@ -164,6 +163,10 @@ Each attempt displays its query progress bar and writes a log, TREC run and per-
 
 ## API rankers
 
+For the paper experiments we used a [simplified UMBRELA fork](https://github.com/searchivarius/umbrela).
+It keeps the same judging code and removes extra dependencies. The current
+repository's `api` extra pins `umbrela==0.0.7` in [pyproject.toml](pyproject.toml).
+
 ```sh
 python -m pip install -e '.[api]'
 longdoc-evaluate --backend hf --split dev_official_sample1K \
@@ -189,6 +192,90 @@ settings such as `window_size`, `step`, `prefix_config`, `tokenization`, and
 The persistent cache keys include the model, method, configuration, query,
 candidate identities and text, and scores. The historical scripts and configs
 retain their original models and experiment parameters.
+
+## Historical LLM experiments
+
+For new reranking runs use [API rankers](#api-rankers). To reconstruct the
+paper experiments, choose the input first. Use human qrels to locate relevance evidence within documents. Use a
+candidate run to produce new rankings. Each workflow runs independently.
+
+Start from the repository root. Copy the linked example JSONs to a working
+directory and edit `collect_root` (historically `/disk3/collections`),
+`dataset`, split, text fields and model. Keep the original field names in
+the JSON. Save edited copies in `$HOME/longdoc-configs`. Prepare a native
+FlexNeuART collection with queries in `input_data/<split>/` and a forward
+index for `doc_field_name`. Install the configured tokenizer and spaCy model
+for chunking or prefix extraction. Check model access and provider credentials
+before launching. These commands send text to paid APIs.
+
+### Collect relevance judgments
+
+Use the [2019 collector config](notebooks/relev_match/llm_judge/configs_chunk256_no_adj_merge/msmarco_doc_v1_test2019.json)
+with queries and human qrels in `input_data/test2019/`. Start with a small
+`pos_query_doc_pair_qty` to inspect the output.
+
+```sh
+work="$HOME/longdoc-configs"
+python notebooks/relev_match/llm_judge/collect_data_generic.py     --config "$work/msmarco_doc_v1_test2019.json"
+```
+
+1. The collector shuffles queries with `random_seed`, splits judged pairs at
+   `human_relev_grade_treshold` (spelled this way in JSON), interleaves documents
+   across queries and caps each group. The example selects up to 2,000 pairs
+   with grade at least 1 and zero negatives.
+2. It reads document text by ID, splits it into up to 36 chunks of 256 tokens
+   and judges each window. `chunk_merge_qty` and `chunk_merge_stride` control
+   adjacent windows. Set `judge_doc_text_chunk_prefix` to true to also judge
+   the concatenation of the retained chunks.
+3. Inspect `judged_chunks` in `<collect_root>/<dataset>/<output_subdir>/<gpt_model_name>/output.json`.
+   The sibling `cache/` stores query-document records for reuse. Use a fresh
+   output directory when changing segmentation or prompts. Continue with the
+   [analysis notebooks](notebooks/README.md#relevance-analysis-and-figures).
+
+The collector and both pointwise rankers import UMBRELA's
+`umbrela.gpt_judge.GPTJudge`. They construct
+`GPTJudge(qrel="test_qrels", prompt_type="bing", engine=...)`, call
+`judge(request_dict=...)` and read `response[0]['judgment']`. Check that
+interface and credential handling in your installed UMBRELA version.
+
+### Rerank historical candidates
+
+Stage the [cached runs](trec_runs_cached/README.md) under each input
+collection. Match `query_part` and `rank_end` to the split and run depth.
+Set `sample_qty` to a small query count for a trial. The scripts look up
+query text by `query_field_name` and fetch each candidate from the forward
+index. Check these details in a working copy before running the examples.
+
+- [RankGPT](hist_scripts/llm_rank/configs/rank_gpt/openai/test2019.json)
+  uses `model_name` and slides a window of 20 documents by 10 ranks.
+  `*_firstp.json` limits the prefix through `prefix_config`. The historical
+  OpenAI path reads `OPEN_AI_API_KEY` and calls `chat.completions.create`.
+  The Anthropic path reads `CLAUDE_API_KEY` and uses `anthropic.beta.messages.create`.
+- [Whole-document scoring](hist_scripts/llm_rank/configs/rank_llm_judge/test2019_all_doc.json)
+  uses `gpt_model` to grade each document once. [Chunk scoring](hist_scripts/llm_rank/configs/rank_llm_judge/msmarco_synthetic_longdoc_chunk_doc.json)
+  uses `chunking` and `tokenization` to grade overlapping windows and computes
+  both maximum and summed scores. In both judge scripts remove the trailing
+  comma in `query_text = queries[qid][query_field_name],` to pass a string.
+  Give the chunk experiment its own `judge_type` because the supplied JSON
+  uses `all_doc` in the output path.
+
+```sh
+work="$HOME/longdoc-configs"
+cd hist_scripts/llm_rank
+python run_rank_gpt.py --config "$work/test2019.json"
+python run_rank_llm_judge_all_doc.py --config "$work/test2019_all_doc.json"
+python run_rank_llm_judge_chunk_doc.py --config "$work/msmarco_synthetic_longdoc_chunk_doc.json"
+```
+
+Follow the printed result directory under
+`<collect_root>/longp_results/<dataset_result_dir>/derived_data/ir_models/`.
+The synthetic example reads `msmarco_synthetic_longdoc` and writes under
+`msmarco_v1`. Each launcher reuses completed queries from `cache/` by query
+ID. Choose a new result directory when changing candidates or prompts.
+RankGPT and whole-document scoring write `run_rerank.txt`. Chunk scoring
+writes `run_max_rerank.txt` and `run_sum_rerank.txt`. `eval_rerank.json`
+records elapsed validation time. Score the runs separately against the
+matching qrels.
 
 ## FlexNeuART training
 
@@ -223,23 +310,42 @@ All use `cross-encoder/ms-marco-electra-base` and a query limit of 32 tokens.
 The original and debiased document limits are 1,431 and 8,109 tokens,
 respectively. The three released seed revisions are 0, 1 and 2.
 
-Copy the desired config directories into the native collection's `model_conf`
-folder and run FlexNeuART's training wrapper from its scripts directory. For
-example, the MaxP seed-0 commands after restoring both CEDR exports are:
+Restore both exports under `$COLLECT_ROOT/msmarco_doc_v1/derived_data/training/`. Start
+in this repository, then switch to the installed FlexNeuART scripts directory.
+The wrapper resolves `-json_conf` relative to the collection. Each call below
+trains one seed-0 model. Change `-seed` for a different revision.
 
 ```sh
 export COLLECT_ROOT=${COLLECT_ROOT:-$HOME/data/flexneuart_collections}
-# Run the copy command from this repository root.
 mkdir -p "$COLLECT_ROOT/msmarco_doc_v1/model_conf"
 cp -R model_conf/main model_conf/superlong "$COLLECT_ROOT/msmarco_doc_v1/model_conf/"
 cd "${FLEXNEUART_SCRIPTS_DIR:-$HOME/flexneuart_scripts}"
-./train_nn/train_model.sh -epoch_qty 1 -seed 0 -device_qty 1 \
-    -add_exper_subdir original/maxp -json_conf model_conf/main/config_long_electra.json \
-    msmarco_doc_v1 training/original/text_raw bert_maxp
-./train_nn/train_model.sh -epoch_qty 1 -seed 0 -device_qty 1 \
-    -add_exper_subdir debiased/maxp -json_conf model_conf/superlong/config_superlong_electra.json \
-    msmarco_doc_v1 training/debiased/text_raw bert_maxp
+
+train_ranker() {
+    variant=$1
+    model=$2
+    config=$3
+    epochs=$4
+    ./train_nn/train_model.sh -epoch_qty "$epochs" -seed 0 -device_qty 1 \
+        -add_exper_subdir "$variant/$model" -json_conf "model_conf/$config" \
+        msmarco_doc_v1 "training/$variant/text_raw" "$model"
+}
+
+train_ranker original bert_maxp main/config_long_electra.json 1
+train_ranker debiased bert_maxp superlong/config_superlong_electra.json 1
+
+train_ranker original parade_attn main/config_long_parade_150_100_electra.json 1
+train_ranker debiased parade_attn superlong/config_superlong_parade_electra.json 1
+
+train_ranker original parade_transf_rand main/config_long_parade_rand_electra_150_100.json 2
+train_ranker debiased parade_transf_rand superlong/config_superlong_parade_rand_electra.json 1
 ```
+
+For example, original PARADE Attn uses a 150-token window with stride 100.
+The debiased JSON keeps the window at 150 and changes the stride to 75.
+Look for `train.log` and the checkpoint under the collection's
+`derived_data/ir_models/<model>/<variant>/<model>/<seed>/`. Use the matching
+original `model.best` from this directory to initialize FarRelevant training.
 
 For FarRelevant, copy the corresponding original config to the FarRelevant
 collection, and run `train_nn/train_model.sh` with `msmarco_farrelevant
@@ -250,6 +356,42 @@ and `-init_model /path/to/original/model.best`. Use the original scripts under
 These use the old collection/directory names from the original experiments;
 the commands above use the published collection structure. The full paper
 configuration inventory is in [model_conf/README.md](model_conf/README.md).
+
+### Historical MS MARCO launchers
+
+Use [msmarco](hist_scripts/msmarco/) to recover experiment settings. Read
+`model_type`, `model_conf` and `epoch_qty` from each script. The scripts
+expect a seed argument, local FlexNeuART checkout, old `msmarco_v1` paths
+and a flat `model_conf/`. To adapt one, use the function above with
+`original`, the model type, `main/<filename>` and the epoch count. Check
+that your FlexNeuART installation registers that model and supports its
+encoder. The filenames below are relative to [main](model_conf/main/).
+
+| Launcher | Model type | JSON requested by launcher | Epochs |
+| --- | --- | --- | ---: |
+| [train_bert_maxp_deberta.sh](hist_scripts/msmarco/train_bert_maxp_deberta.sh) | `bert_maxp` | `config_long_deberta.json` | 1 |
+| [train_bert_maxp_electra.sh](hist_scripts/msmarco/train_bert_maxp_electra.sh) | `bert_maxp` | `config_long_electra.json` | 1 |
+| [train_bigbird_firstp.sh](hist_scripts/msmarco/train_bigbird_firstp.sh) | `vanilla_bert` | `config_short_bigbird.json` | 1 |
+| [train_jina_v2_base_long.sh](hist_scripts/msmarco/train_jina_v2_base_long.sh) | `vanilla_bert_stand` | `config_long_jina_base_v2.json` | 2 |
+| [train_jina_v2_base_short.sh](hist_scripts/msmarco/train_jina_v2_base_short.sh) | `vanilla_bert_stand` | `config_short_jina_base_v2.json` | 2 |
+| [train_long_mosaic_base.sh](hist_scripts/msmarco/train_long_mosaic_base.sh) | `mosaic_bert` | `config_long_mosaic_base.json` | 2 |
+| [train_parade_lateir_transf.sh](hist_scripts/msmarco/train_parade_lateir_transf.sh) | `parade_lateir_transf` | `config_long_parade_lateir_transf_pretr_L6.json` | 3 |
+| [train_parade_transf_L6.sh](hist_scripts/msmarco/train_parade_transf_L6.sh) | `parade_transf_pretr` | `config_long_parade_pretr_L6.json` | wrapper default (currently 1) |
+| [train_parade_transf_rand_electra.sh](hist_scripts/msmarco/train_parade_transf_rand_electra.sh) | `parade_transf_rand` | `config_long_parade_rand_electra.json` | 2 |
+| [train_short_mosaic_base.sh](hist_scripts/msmarco/train_short_mosaic_base.sh) | `mosaic_bert` | `config_short_mosaic_base.json` | 2 |
+| [train_vanilla_bert_deberta_firstp.sh](hist_scripts/msmarco/train_vanilla_bert_deberta_firstp.sh) | `vanilla_bert` | `config_short_deberta.json` | 1 |
+
+The archive has no standalone original PARADE Attn launcher. Use the released
+example above. For FirstP, AvgP, MaxP, SumP, CEDR, other PARADE variants,
+long-context encoders and T5, use the [model and JSON inventory](model_conf/README.md)
+to select a model code and config even when a dedicated launcher is absent.
+Choose epochs explicitly when the historical setting is unknown.
+
+The [debiased seed launcher](hist_scripts/msmarco_resample_train/train_msmarco_resample_train_one_seed.sh)
+passes the seed, model code and JSON stem to the single-model wrapper.
+It also trains `cedr_knrm` with `superlong/config_superlong_cedr_knrm.json`
+for one epoch. The [historical scripts guide](hist_scripts/README.md)
+lists the separate export and zero-shot evaluation workflows.
 
 ## Generate SentenceBERT training data
 
@@ -269,15 +411,3 @@ python scripts/data_convert/biencoder/sbert/convert_to_sbert_format.py \
 
 The converter emits text triplets, ID triplets and validation examples. The
 released SentenceBERT original/debiased training data is linked in the README.
-
-## Code provenance
-
-The new evaluation package was copied from the KazQAD IR baseline working tree
-at HEAD `84687ab85ffa33c8e773cfec12e709e0b4d239d3` (including the then-current
-AMP, explicit-model and dependency fixes). The evaluation metrics and output
-format, batching, worker initialization and loop structure retain the KazQAD
-implementation. The required differences are the English query preprocessing,
-BM25 providers, FarRelevant HF splits and corpus union, handling of empty
-retrieval sentinels, CEDR input adapter, API rerankers and model revision/length
-parameters. Compare the matching modules in the two `src/` packages with
-`diff -u` or `diff -ru`.

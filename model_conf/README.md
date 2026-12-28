@@ -2,7 +2,7 @@
 
 The six published original and debiased ELECTRA rankers use the settings in `main/` and `superlong/`, respectively, and expose three seed revisions each. See the [released models](../README.md#data-and-models) and [FlexNeuART training recipes](../REPRODUCTION.md#flexneuart-training). The `ablations/` configurations support the historical sensitivity experiments.
 
-Below is the list of main model configuration files, whose evaluation results are present in the paper:
+Resolve filenames under [main/](main/). The ELECTRA rows for the released rankers use the published settings. See the [launcher inventory](../REPRODUCTION.md#historical-ms-marco-launchers) for historical training settings.
 
 | model name                     | model code                  | configuration file                                 |
 |--------------------------------|-----------------------------|----------------------------------------------------|
@@ -12,6 +12,11 @@ Below is the list of main model configuration files, whose evaluation results ar
 | FirstP (ELECTRA)               | vanilla_bert                | config_short_electra.json                          |
 | FirstP (DeBERTA)               | vanilla_bert                | config_short_deberta.json                          |
 |                                |                             |                                                    |
+| MaxP (ELECTRA) | bert_maxp | config_long_electra.json |
+| MaxP (DeBERTa) | bert_maxp | config_long_deberta.json |
+| FirstP (BigBird) | vanilla_bert | config_short_bigbird.json |
+| FirstP (Mosaic) | mosaic_bert | config_short_mosaic_base.json |
+| FirstP (Jina) | vanilla_bert_stand | config_short_jina_base_v2.json |
 | MaxP                           | bert_maxp                   | config_long.json                                   |
 | SumP                           | bert_sump                   | config_long.json                                   |
 |                                |                             |                                                    |
@@ -20,12 +25,12 @@ Below is the list of main model configuration files, whose evaluation results ar
 | CEDR-PACRR                     | cedr_pacrr                  | config_long_cedr_pacrr.json                        |
 |                                |                             |                                                    |
 | PARADE Attn                    | parade_attn                 | config_long_parade.json                            |
-| PARADE Attn (ELECTRA)          | parade_attn                 | config_long_parade_electra.json                    |
+| PARADE Attn (ELECTRA)          | parade_attn                 | config_long_parade_150_100_electra.json                    |
 | PARADE Avg                     | parade_avg                  | config_long_parade.json                            |
 | PARADE Max                     | parade_max                  | config_long_parade.json                            |
 |                                |                             |                                                    |
-| PARADE Transf-RAND-L2          | parade_transf_rand          | config_long_parade_rand.json                       |
-| PARADE Transf-RAND-L2          | parade_transf_rand          | config_long_parade_rand_electra.json               |
+| PARADE Transf-RAND-L2          | parade_transf_rand          | config_long_parade_rand_150_100.json                       |
+| PARADE Transf-RAND-L2          | parade_transf_rand          | config_long_parade_rand_electra_150_100.json               |
 | PARADE Transf-PRETR-L6         | parade_transf_pretr         | config_long_parade_pretr_L6.json                   |
 | PARADE-Transf-Pretr-LATEIR-L6  | parade_lateir_transf        | config_long_parade_lateir_transf_pretr_L6.json     |
 |                                |                             |                                                    |
@@ -34,9 +39,9 @@ Below is the list of main model configuration files, whose evaluation results ar
 | MOSAIC BERT                    | mosaic_bert                 | config_long_mosaic_base.json                       |
 | JINA BERT                      | vanilla_bert_stand          | config_long_jina_base_v2.json                      |
 
-We implemented and tried to test addditional models, but we experienced issues:
-1. LongT5 models have been convering very slowly. After 10 epochs their accuracy was still about 10% below other models.
-2. Roformer models worked only when input was truncated to 512 characters. Otherwise, they crashed with CUDA errors. 
+Two additional experiments encountered issues.
+1. LongT5 models have been converging very slowly. After 10 epochs their accuracy was still about 10% below other models.
+2. Roformer models worked only when input was truncated to 512 characters. Otherwise, they crashed with CUDA errors.
 For completeness, we list respective configuration files as well:
 
 | model name                     | model code                  | configuration file                                 |
@@ -44,5 +49,3 @@ For completeness, we list respective configuration files as well:
 | Roformer                       | vanilla_bert_stand          | config_long_roformer.json                          |
 | T5 encoder-only                | t5_enc                      | config_long_t5_base.json                           |
 | T5 encoder-decoder             | t5_encdec                   | config_long_t5_base.json                           |
-
-

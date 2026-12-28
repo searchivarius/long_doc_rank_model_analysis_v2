@@ -65,5 +65,7 @@ MS MARCO Doc v1 uses a 1,000-query sample of the 5,193-query dev partition, with
 See [REPRODUCTION.md](REPRODUCTION.md) for collection preparation, caching runs,
 CLI examples, original/debiased/FarRelevant model training in FlexNeuART, and
 [the SentenceBERT converter](REPRODUCTION.md#generate-sentencebert-training-data).
-Historical experiment scripts are in `hist_scripts/`, model settings in
-[model_conf/](model_conf/README.md), and paper analyses in `notebooks/relev_match/`.
+See the [historical scripts](hist_scripts/README.md) and [model configurations](model_conf/README.md)
+for training recipes, the [notebook guide](notebooks/README.md) for evaluation
+and paper figures, and the [cached TREC runs](trec_runs_cached/README.md) for
+the candidate lists used by historical rerankers.

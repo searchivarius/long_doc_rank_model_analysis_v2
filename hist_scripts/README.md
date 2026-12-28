@@ -19,3 +19,8 @@ artifacts and configurations.
 
 Use the current evaluation package and scripts for new runs, including GPT-6
 Luna API ranking and validation on the released CEDR data.
+
+See the [MS MARCO launcher table](../REPRODUCTION.md#historical-ms-marco-launchers)
+and [model inventory](../model_conf/README.md) for training settings.
+The [historical LLM instructions](../REPRODUCTION.md#historical-llm-experiments)
+cover input paths, API clients, cache reuse and fixes for replaying the scripts.
