@@ -47,7 +47,10 @@ longdoc-evaluate --backend hf --split dev_official_sample1K --depth 100
 - [CEDR evaluation](notebooks/evaluate_cedr.ipynb) reranks downloaded validation
   candidates from MS MARCO or FarRelevant using FlexNeuART's Python data readers.
 - All three support the HF neural rankers and the RankGPT and UMBRELA API rankers.
-  Install `.[api]` for the API workflows. GPT-6 Luna (`gpt-6-luna`) is the default
+  We used a [custom UMBRELA fork](https://github.com/searchivarius/umbrela)
+  that keeps the judging code and removes extra dependencies.
+  Install `.[api]` for the API workflows. It currently installs `umbrela==0.0.7`
+  from PyPI. GPT-6 Luna (`gpt-6-luna`) is the default
   OpenAI model.
 
 <!-- CEDR_RESULTS_START -->
