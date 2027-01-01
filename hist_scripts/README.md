@@ -3,7 +3,7 @@
 The scripts in this directory preserve the paper's training, evaluation and
 API ranking recipes. The original experiment directory names include
 `msmarco_v1`, `msmarco_synthetic_longdoc`, and `resample_train`. The registered
-collection names and released CEDR paths are documented in
+collection names and paths to the released exports in CEDR format are documented in
 [REPRODUCTION.md](../REPRODUCTION.md). Those current commands use the available
 artifacts and configurations.
 
@@ -18,7 +18,7 @@ artifacts and configurations.
 - `legacy/` contains the scripts previously in `some_scripts/`.
 
 Use the current evaluation package and scripts for new runs, including GPT-6
-Luna API ranking and validation on the released CEDR data.
+Luna API ranking and validation on the released data in CEDR format.
 
 See the [MS MARCO launcher table](../REPRODUCTION.md#historical-ms-marco-launchers)
 and [model inventory](../model_conf/README.md) for training settings.

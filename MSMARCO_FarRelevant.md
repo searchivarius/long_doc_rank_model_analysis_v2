@@ -1,6 +1,6 @@
 # MS MARCO FarRelevant format description
 
-The [Hugging Face release](https://huggingface.co/datasets/searchivarius-tech/msmarco_farrelevant) provides the collection, native registry resources, synthetic CEDR export, and BM25 top-100 cached runs (`bm25_lucene_100`) for `dev_official` and `dev_official_sample1K`. See [REPRODUCTION.md](REPRODUCTION.md) for downloading data, live retrieval, run generation, and evaluation.
+The [Hugging Face release](https://huggingface.co/datasets/searchivarius-tech/msmarco_farrelevant) provides the collection, native registry resources, synthetic training export in CEDR format, and BM25 top-100 cached runs (`bm25_lucene_100`) for `dev_official` and `dev_official_sample1K`. See [REPRODUCTION.md](REPRODUCTION.md) for downloading data, live retrieval, run generation, and evaluation.
 
 The original [collection archive](https://pub-31b207e206fc448aa58401dc893868ae.r2.dev/msmarco_synthetic_longdoc_2024-01-23.tar.bz2) and [relevant passage position map](https://pub-31b207e206fc448aa58401dc893868ae.r2.dev/msmarco_synthetic_longdoc_2024-01-23_gold_pass_map.tar) are also available.
 Directory layout (explanation follows)

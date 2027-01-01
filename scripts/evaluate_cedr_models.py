@@ -222,13 +222,21 @@ def readme_section(rows: list[dict], summary_path: Path, revision: str) -> str:
     if len(rows) != len(MODELS) * len(VARIANTS) * len(DATASETS):
         raise ValueError("Expected twelve complete model/dataset results")
     lines = [
-        "## Released model CEDR validation results",
+        "## Released model validation results",
         "",
-        f"Hugging Face revision `{revision}` for each model. Query and document limits follow the published tokenizer defaults.",
+        f"We rerank the fixed candidates in `test_run.txt` from the [downloaded exports](REPRODUCTION.md#validate-rankers-on-downloaded-candidates) in CEDR format. We use Hugging Face revision `{revision}` for each model. Query and document limits follow the published tokenizer defaults.",
         "",
+        "MS MARCO Doc v1 results use a 1,000-query sample of the 5,193-query dev partition, with up to 50 candidates per query. FarRelevant results use `dev_official_sample1K`, a 1,000-query subset of the 6,980-query dev partition, with up to 100 candidates per query. These are sampled candidate reranking results. All queries are included, including those without a relevant retrieved candidate.",
+        "",
+    ]
+    if summary_path.is_relative_to(REPO_ROOT):
+        relative = summary_path.relative_to(REPO_ROOT).as_posix()
+        lines.append(f"[Full aggregate metrics and settings](<{relative}>).")
+        lines.append("")
+    lines.extend([
         "| Ranker | Training data | Query / doc tokens | MS MARCO NDCG@10 | MS MARCO MRR@50 | FarRelevant NDCG@10 | FarRelevant MRR@100 |",
         "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
-    ]
+    ])
     for architecture, model_prefix in MODELS:
         for variant, max_doc_len in VARIANTS.items():
             model_id = f"searchivarius-tech/{model_prefix}-{variant}-mmarco"
@@ -237,15 +245,6 @@ def readme_section(rows: list[dict], summary_path: Path, revision: str) -> str:
             lines.append(f"| {architecture} | {variant} | {QUERY_LIMIT} / {max_doc_len:,} | "
                          f"{msmarco['NDCG@10']:.4f} | {msmarco['MRR']:.4f} | "
                          f"{far['NDCG@10']:.4f} | {far['MRR']:.4f} |")
-    lines.extend([
-        "",
-        "MS MARCO Doc v1 results use a 1,000-query sample of the 5,193-query dev partition, with up to 50 fixed CEDR candidates per query. FarRelevant results use `dev_official_sample1K`, a 1,000-query subset of the 6,980-query dev partition, with up to 100 candidates per query. These are sampled candidate reranking results. All queries are included, including those without a relevant retrieved candidate.",
-        "",
-    ])
-    if summary_path.is_relative_to(REPO_ROOT):
-        relative = summary_path.relative_to(REPO_ROOT).as_posix()
-        lines.append(f"[Full aggregate metrics and settings](<{relative}>).")
-        lines.append("")
     return "\n".join(lines).rstrip()
 
 

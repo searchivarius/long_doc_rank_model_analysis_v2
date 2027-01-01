@@ -12,7 +12,7 @@ python -m pip install -e .
 python -m pip install -e '.[flexneuart,api]' jupyter
 ```
 
-The HF-only backend needs the base package. CEDR evaluation needs `.[cedr]`
+The HF-only backend needs the base package. Reading local exports in CEDR format requires `.[cedr]`
 for the FlexNeuART Python CEDR readers, with no JVM initialization. Live
 retrieval requires JDK 17 or later and FlexNeuART additional scripts.
 
@@ -32,7 +32,7 @@ For live MS MARCO Doc v1 retrieval, download the
 [preprocessed MS MARCO Doc v1 collection](https://pub-31b207e206fc448aa58401dc893868ae.r2.dev/msmarco_doc_v1_2024-07-18.tar.bz2).
 The native collection uses FlexNeuART preprocessing and Doc2Query expansion,
 including `input_data/docs` and the `dev`, `test2019`, and `test2020` query/qrel
-partitions. The registered MS MARCO dataset contains the CEDR exports.
+partitions. The registered MS MARCO dataset contains the exports in CEDR format.
 Extract the corpus and its BM25 descriptors under `msmarco_doc_v1` and
 run `./scripts/prepare_flexneuart_collection.sh msmarco_doc_v1` to build missing
 indexes. The BM25 method searches `text` and `bm25_doc2query` searches
@@ -99,7 +99,13 @@ metrics. Model/settings-specific subdirectories avoid collisions between
 rerankers or seed revisions. `--methods --neural` skips the classical baseline
 for live/HF evaluation.
 
-## Evaluate a downloaded CEDR export
+## Validate rankers on downloaded candidates
+
+For the released model table, download the training exports in CEDR format
+first. Both datasets are hosted on Hugging Face. The registry places the files
+in the local directories used below. For [FarRelevant on Hugging Face](#evaluate-farrelevant-with-hugging-face),
+the HF backend loads the collection and cached BM25 runs directly. You can
+skip the registry download for that workflow.
 
 Restore the native resources from the registry (from a FlexNeuART checkout):
 
@@ -110,14 +116,14 @@ python -m scripts.resources.collection download --collection msmarco_farrelevant
     --root "$HOME/data/flexneuart_collections"
 ```
 
-The MS MARCO CEDR exports are in `derived_data/training/original/text_raw` and
+The MS MARCO exports are in `derived_data/training/original/text_raw` and
 `derived_data/training/debiased/text_raw`; FarRelevant uses
 `derived_data/training/synthetic/text_raw`. Each contains `data_query.tsv`,
 `data_docs.tsv`, `test_run.txt`, `qrels.txt`, and `train_pairs.tsv`. The first
 four files suffice for evaluating the validation pool. `test_run.txt` selects
 1,000 test queries. The evaluator restricts the possibly larger training qrels
 to those queries and retains queries with no positive retrieved candidate.
-It reads CEDR through `flexneuart.io.train_data.read_datafiles`,
+It reads the local files through `flexneuart.io.train_data.read_datafiles`,
 `flexneuart.io.runs.read_run_dict` and `flexneuart.io.qrels.read_qrels_dict`.
 It filters the large document TSV to the candidate IDs before materializing
 text and sends only the per-query candidate texts to parallel workers.
@@ -142,15 +148,15 @@ and `--qrels-file`. Use the original MS MARCO candidate depth of 50 or up to 100
 for FarRelevant. The code truncates to available candidates. You can score the
 same validation pool with each released model and seed revision.
 
-## Evaluate all released models on the CEDR test runs
+## Validate all released models on both collections
 
-Run one seed of all six released ELECTRA rankers on the original MS MARCO Doc v1 CEDR validation run and the synthetic FarRelevant CEDR validation run. From the repository root in the environment where the evaluation package is installed:
+Run one seed of all six released ELECTRA rankers on the original MS MARCO Doc v1 validation run and the synthetic FarRelevant validation run. From the repository root in the environment where the evaluation package is installed:
 
 ```sh
 python scripts/evaluate_cedr_models.py --seed 0 --devices cuda:0 cuda:1 --amp
 ```
 
-Use `--devices mps` on Apple Silicon or `--devices cpu` for CPU inference (omit `--amp` for CPU). Set `--batch-size` or `--workers` as needed. The two CEDR exports are located under `COLLECT_ROOT`, which defaults to `~/data/flexneuart_collections`. The script uses each model's saved tokenizer limits and requests depths 50 and 100 respectively.
+Use `--devices mps` on Apple Silicon or `--devices cpu` for CPU inference (omit `--amp` for CPU). Set `--batch-size` or `--workers` as needed. The two exports in CEDR format are located under `COLLECT_ROOT`, which defaults to `~/data/flexneuart_collections`. The script uses each model's saved tokenizer limits and requests depths 50 and 100 respectively.
 
 Rerun the command to reuse completed jobs with matching inputs and settings.
 You can change `--batch-size` and `--workers` between runs. The script reuses
@@ -396,8 +402,8 @@ lists the separate export and zero-shot evaluation workflows.
 ## Generate SentenceBERT training data
 
 FlexNeuART provides `scripts/data_convert/biencoder/sbert/convert_to_sbert_format.py`
-to convert CEDR data to SentenceBERT train triplets and validation data. From
-its checkout, point it at the original, debiased, or synthetic CEDR export:
+to convert data in CEDR format to SentenceBERT train triplets and validation data. From
+its checkout, point it at the original, debiased, or synthetic export in CEDR format:
 
 ```sh
 CEDR_DIR="$COLLECT_ROOT/msmarco_doc_v1/derived_data/training/original/text_raw"

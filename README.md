@@ -11,10 +11,10 @@ contains additional details.
 ## Data and models
 
 - [MS MARCO FarRelevant](https://huggingface.co/datasets/searchivarius-tech/msmarco_farrelevant)
-  includes the full and 1K dev splits, cached BM25 top-100 runs, and the synthetic CEDR export.
+  includes the full and 1K dev splits, cached BM25 top-100 runs, and the synthetic training export in CEDR format.
   See the [dataset description](MSMARCO_FarRelevant.md).
 - [MS MARCO Doc v1 original and debiased training exports](https://huggingface.co/datasets/searchivarius-tech/msmarco-doc-v1)
-  contain CEDR query and document text, training pairs, qrels and validation candidates.
+  use CEDR format and contain query and document text, training pairs, qrels and validation candidates.
 - [Preprocessed MS MARCO Doc v1 collection](https://pub-31b207e206fc448aa58401dc893868ae.r2.dev/msmarco_doc_v1_2024-07-18.tar.bz2)
   provides the native data for live FlexNeuART retrieval.
 - [Original SentenceBERT triples](https://huggingface.co/datasets/searchivarius-tech/msmarco-doc-v1-sbert-original)
@@ -40,12 +40,13 @@ python -m pip install -e .
 longdoc-evaluate --backend hf --split dev_official_sample1K --depth 100
 ```
 
-- [Hugging Face evaluation](notebooks/evaluate_hf.ipynb) uses cached FarRelevant
-  runs and HF models without FlexNeuART.
+- [Hugging Face evaluation](notebooks/evaluate_hf.ipynb) loads FarRelevant text, qrels and cached
+  BM25 runs directly from Hugging Face for the full dev split or its 1K sample.
 - [FlexNeuART evaluation](notebooks/evaluate_flexneuart.ipynb) provides live
   BM25 retrieval, interactive search and fresh evaluation.
-- [CEDR evaluation](notebooks/evaluate_cedr.ipynb) reranks downloaded validation
-  candidates from MS MARCO or FarRelevant using FlexNeuART's Python data readers.
+- [Validation on fixed candidates](notebooks/evaluate_cedr.ipynb) uses MS MARCO Doc v1
+  or FarRelevant training exports in CEDR format. [Download the exports first](REPRODUCTION.md#validate-rankers-on-downloaded-candidates).
+  FlexNeuART’s Python readers load the local text, candidate runs and judgments.
 - All three support the HF neural rankers and the RankGPT and UMBRELA API rankers.
   We used a [custom UMBRELA fork](https://github.com/searchivarius/umbrela)
   that keeps the judging code and removes extra dependencies.
@@ -55,11 +56,22 @@ longdoc-evaluate --backend hf --split dev_official_sample1K --depth 100
 
 <!-- CEDR_RESULTS_START -->
 
-## Released model CEDR validation results
+## Released model validation results
 
-Run `python scripts/evaluate_cedr_models.py --seed 0 --devices mps --amp` to populate the comparison table and save the aggregate metrics. The script also works with CUDA and CPU devices.
+We rerank the fixed candidates in `test_run.txt` from the [downloaded exports](REPRODUCTION.md#validate-rankers-on-downloaded-candidates) in CEDR format. We use Hugging Face revision `seed-0` for each model. Query and document limits follow the published tokenizer defaults.
 
-MS MARCO Doc v1 uses a 1,000-query sample of the 5,193-query dev partition, with up to 50 fixed CEDR candidates per query. FarRelevant uses `dev_official_sample1K`, a 1,000-query subset of the 6,980-query dev partition, with up to 100 candidates per query. These are sampled candidate reranking results using the published model tokenizer limits.
+MS MARCO Doc v1 results use a 1,000-query sample of the 5,193-query dev partition, with up to 50 candidates per query. FarRelevant results use `dev_official_sample1K`, a 1,000-query subset of the 6,980-query dev partition, with up to 100 candidates per query. These are sampled candidate reranking results. All queries are included, including those without a relevant retrieved candidate.
+
+[Full aggregate metrics and settings](<results/cedr/seed-0/summary.tsv>).
+
+| Ranker | Training data | Query / doc tokens | MS MARCO NDCG@10 | MS MARCO MRR@50 | FarRelevant NDCG@10 | FarRelevant MRR@100 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| MaxP | original | 32 / 1,431 | 0.5106 | 0.4535 | 0.3768 | 0.3267 |
+| MaxP | debiased | 32 / 8,109 | 0.5098 | 0.4469 | 0.3719 | 0.3262 |
+| PARADE Attn | original | 32 / 1,431 | 0.5272 | 0.4683 | 0.3947 | 0.3450 |
+| PARADE Attn | debiased | 32 / 8,109 | 0.5196 | 0.4590 | 0.4027 | 0.3571 |
+| PARADE Transf-RAND-L2 | original | 32 / 1,431 | 0.5235 | 0.4644 | 0.2740 | 0.2240 |
+| PARADE Transf-RAND-L2 | debiased | 32 / 8,109 | 0.5185 | 0.4572 | 0.3820 | 0.3348 |
 
 <!-- CEDR_RESULTS_END -->
 

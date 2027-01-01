@@ -9,7 +9,7 @@ to the configured provider. See [setup](../REPRODUCTION.md#setup).
 | --- | --- |
 | [Evaluate HF](evaluate_hf.ipynb) | Loads FarRelevant queries, documents, qrels and cached candidates from Hugging Face. Displays baseline and reranking metrics for the selected splits. |
 | [Evaluate FlexNeuART](evaluate_flexneuart.ipynb) | Retrieves candidates using local FarRelevant indexes and displays retrieval and reranking metrics. |
-| [Evaluate CEDR](evaluate_cedr.ipynb) | Reads a downloaded query and document export, test run and qrels. Displays scores and writes evaluation artifacts under `results/cedr/`. |
+| [Validate on fixed candidates](evaluate_cedr.ipynb) | Reads local training exports in CEDR format. Download them first using the [registry instructions](../REPRODUCTION.md#validate-rankers-on-downloaded-candidates). Displays scores and writes evaluation artifacts under `results/cedr/`. |
 | [Create a FlexNeuART dataset](misc/create_flexneuart_dataset.ipynb) | Edit `COLLECTION_ROOT` and select LongEmbed tasks such as `passkey` and `needle`. Converts the Hugging Face corpus, queries and judgments to native `input_data/` files, including length subsets, and writes candidate runs under `derived_data/trec_runs_cached/`. |
 
 ## Relevance analysis and figures

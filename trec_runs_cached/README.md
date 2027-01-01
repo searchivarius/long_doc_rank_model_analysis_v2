@@ -36,5 +36,5 @@ to 1000 and point `trec_run_subdir` at the staged directory. Verify document
 IDs against the chosen index, especially for the two 2021 runs.
 
 For the published FarRelevant splits see [BM25 caching](../REPRODUCTION.md#cached-farrelevant-bm25-runs).
-[CEDR evaluation](../REPRODUCTION.md#evaluate-a-downloaded-cedr-export) reads
+[Validation on fixed candidates](../REPRODUCTION.md#validate-rankers-on-downloaded-candidates) reads
 `test_run.txt` from the downloaded export.
